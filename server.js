@@ -6,6 +6,7 @@ require("./config/db")
 
 const CategoryRouter = require('./routes/categoryRoutes');
 const ProductRouter = require('./routes/productRoute');
+const UserRouter = require('./routes/userRoutes');
 
 const app = express();
 
@@ -16,6 +17,7 @@ const PORT = process.env.PORT;
 
 app.use('/api', CategoryRouter);
 app.use('/api', ProductRouter);
+app.use('/api', UserRouter);
 
 
 app.listen(PORT, () => {
