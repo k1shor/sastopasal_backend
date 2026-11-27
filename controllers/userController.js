@@ -32,7 +32,8 @@ exports.register = async (req, res) => {
     let userToRegister = await UserModel.create({
         username,
         email,
-        password: hashpassword
+        password: hashpassword,
+
     })
     if(!userToRegister){
         return res.status(400).json({error: "Failed to register"})
@@ -152,13 +153,13 @@ exports.getUserDetails = async (req,res) =>{
 }
 
 // update user
-exports.updateUser =async (req,res) =>{
-    let user = await UserModel.findByIdAndUpdate(req.params.id,{
-        role: req.body.role,
-        isVerified: req.body.verify
-    },{new: true})
-    if(!user){
-        return res.status(400).json({error:"Something went wrong"})
+exports.updateUser = async (req, res) => {
+    const { username, address, phone, role, verify } = req.body
+    let user = await UserModel.findByIdAndUpdate(req.params.id, { username, address, phone, role, isVerified: verify
+    }, { new: true })
+
+    if (!user) {
+        return res.status(400).json({ error: "Something went wrong" })
     }
     res.send(user)
 }
@@ -235,7 +236,7 @@ exports.resetPassword = async(req, res)=>{
     }
 
     //send message to user
-    res.send({message: "Password reseet sucessfully"})
+    res.send({message: "Password reset successfully"})
 }
 
 
