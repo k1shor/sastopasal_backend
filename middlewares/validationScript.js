@@ -1,7 +1,6 @@
 const { check, validationResult } = require('express-validator');
 
 exports.productAddRules = [
-
     // Product Name
     check('product_name', "Product name is required.")
         .notEmpty()
@@ -103,6 +102,21 @@ exports.productAddRules = [
         .withMessage('Accessories must be text')
 ];
 
+// Category Add Validation
+exports.categoryAddRules = [
+    check('category_name', "Category name is required")
+        .notEmpty()
+        .isLength({ min: 3 })
+        .withMessage("Category must be at least 3 characters")
+];
+
+// Category Update Validation
+exports.categoryUpdateRules = [
+    check('category_name')
+        .optional()
+        .isLength({ min: 3 })
+        .withMessage("Category must be at least 3 characters")
+];
 
 exports.validate = async (req, res, next) => {
 
