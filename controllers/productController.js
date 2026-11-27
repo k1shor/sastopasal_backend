@@ -1,10 +1,40 @@
 const ProductModel = require('../models/productModel')
+const CategoryModel = require('../models/categoryModel')
 const cloudinary = require('../config/cloudinary')
 const fs = require('fs')
 
 //To add product
 exports.addProduct = async (req, res) => {
     try {
+
+        // Check whether the selected category exists
+        const category = await CategoryModel.findById(req.body.category);
+
+        if (!category) {
+            return res.status(400).json({
+                error: "Selected category does not exist."
+            });
+        }
+
+        // Check whether the selected subcategory exists
+        const subCategory = await CategoryModel.findById(req.body.subCategory);
+
+        if (!subCategory) {
+            return res.status(400).json({
+                error: "Selected subcategory does not exist."
+            });
+        }
+
+        // Ensure the subcategory belongs to the selected category
+        if (
+            !subCategory.parent_category ||
+            subCategory.parent_category.toString() !== category._id.toString()
+        ) {
+            return res.status(400).json({
+                error: "Selected subcategory does not belong to the selected category."
+            });
+        }
+
         if(!req.files || req.files.length === 0){
             return res.status(400).json({error: "At least one image is required"})
         }
@@ -122,6 +152,40 @@ exports.updateProduct = async (req, res) => {
         if(!productToUpdate){
             return res.status(400).json({error:"Product not found"})
         }
+
+
+        // Validate category and subcategory
+        const categoryId = req.body.category || productToUpdate.category;
+        const subCategoryId = req.body.subCategory || productToUpdate.subCategory;
+
+        const selectedCategory = await CategoryModel.findById(categoryId);
+
+        if (!selectedCategory) {
+            return res.status(400).json({
+                error: "Selected category does not exist."
+            });
+        }
+
+        const selectedSubCategory = await CategoryModel.findById(subCategoryId);
+
+        if (!selectedSubCategory) {
+            return res.status(400).json({
+                error: "Selected subcategory does not exist."
+            });
+        }
+
+        // Check whether subcategory belongs to selected category
+        if (
+            !selectedSubCategory.parent_category ||
+            selectedSubCategory.parent_category.toString() !== selectedCategory._id.toString()
+        ) {
+            return res.status(400).json({
+                error: "Selected subcategory does not belong to the selected category."
+            });
+        }
+	
+	
+
 
         // Update image if a new image is uploaded
         if (req.files && req.files.length > 0) {
@@ -265,26 +329,42 @@ exports.getProductDetails = async (req, res) => {
     res.send(product)
 }
 
-//To get filtered products
-exports.getFilteredProducts = async(req, res) =>{
-    let filter = {}
-    for(var key in req.body){
-        if(req.body[key].length > 0){
-            if(key == 'category'){
-                filter[key] = req.body[key]
+
+// To get filtered products
+exports.getFilteredProducts = async (req, res) => {
+    try {
+        let filter = {}
+
+        for (const key in req.body) {
+
+            // Category and subcategory filtering
+            if (key === 'category' || key === 'subCategory') {
+                if (req.body[key]) {
+                    filter[key] = req.body[key]
+                }
             }
-            else{
-                filter[key] = {
-                    '$gte' : req.body[key][0],
-                    '$lte' : req.body[key][1]
+
+            // Price range filtering
+            else if (key === 'product_price') {
+                if (req.body[key] && req.body[key].length === 2) {
+                    filter[key] = {
+                        $gte: Number(req.body[key][0]),
+                        $lte: Number(req.body[key][1])
+                    }
                 }
             }
         }
+
+        const products = await ProductModel.find(filter)
+            .populate('category', 'category_name')
+            .populate('subCategory', 'category_name')
+
+        res.status(200).json(products)
+
+    } catch (error) {
+        console.log(error)
+        res.status(500).json({
+            error: error.message
+        })
     }
-    let products = await ProductModel.find(filter)
-    //.populate('category')
-    if(!products){
-        return res.status(400).json({error: "Something went wrong"})
-    }
-    res.send(products)
 }
