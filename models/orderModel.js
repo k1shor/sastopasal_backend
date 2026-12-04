@@ -34,10 +34,25 @@ const orderSchema = new mongoose.Schema({
         type: String,
         required: true
     },
+    country: {
+        type: String,
+        required: true
+    },  
     order_status: {
         type: String,
         required: true,
         default: "PENDING"
+    },
+    payment_method: {
+        type: String,
+        required: true,
+        default: "COD"
+    },
+    payment_status: {
+        type: String,
+        required: true,
+        default: "PENDING",
+        enum: ["PENDING", "PAID"]
     },
     order_total: {
         type: Number,
