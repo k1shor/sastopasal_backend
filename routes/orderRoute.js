@@ -1,12 +1,16 @@
-const { placeOrder, getAllOrders, getOrderById, getOrdersByUser, updateOrderStatus, cancelOrder, updatePaymentStatus } = require('../controllers/orderController')
+const {placeOrder, getAllOrders, getOrderById, getOrdersByUser, updateOrderStatus, cancelOrder, updatePaymentStatus} = require('../controllers/orderController')
+
 const router = require('express').Router()
 
-router.post('/placeorder', placeOrder)
+const {placeOrderRules, updateOrderStatusRules, updatePaymentStatusRules, orderIdRules,  userIdRules, validate} = require('../middlewares/validationScript')
+
+
+router.post('/placeorder', placeOrderRules, validate, placeOrder)
 router.get('/getallorders', getAllOrders)
-router.get('/getorderbyid/:id', getOrderById)
-router.get('/getordersbyuser/:userId', getOrdersByUser)
-router.put('/updateorderstatus/:id', updateOrderStatus)
-router.put('/cancelorder/:id', cancelOrder)
-router.put('/updatepaymentstatus/:id', updatePaymentStatus)
+router.get('/getorderbyid/:id', orderIdRules, validate, getOrderById)
+router.get('/getordersbyuser/:userId',userIdRules,validate, getOrdersByUser)
+router.put('/updateorderstatus/:id', orderIdRules, updateOrderStatusRules, validate, updateOrderStatus)
+router.put('/cancelorder/:id', orderIdRules, validate, cancelOrder)
+router.put('/updatepaymentstatus/:id', orderIdRules, updatePaymentStatusRules, validate, updatePaymentStatus)
 
 module.exports = router

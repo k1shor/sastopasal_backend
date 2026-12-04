@@ -41,7 +41,8 @@ const orderSchema = new mongoose.Schema({
     order_status: {
         type: String,
         required: true,
-        default: "PENDING"
+        default: "PENDING",
+        enum: ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"]
     },
     payment_method: {
         type: String,

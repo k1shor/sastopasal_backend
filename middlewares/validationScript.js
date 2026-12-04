@@ -118,6 +118,169 @@ exports.categoryUpdateRules = [
         .withMessage("Category must be at least 3 characters")
 ];
 
+// User Registration Validation
+exports.userRegisterRules = [
+    check('username', "Username is required.")
+        .notEmpty()
+        .isLength({ min: 3 })
+        .withMessage("Username must be at least 3 characters")
+        .not()
+        .isIn(['admin', 'test', 'user', 'USER'])
+        .withMessage("Username not available"),
+
+    check('email', "Email is required")
+        .notEmpty()
+        .isEmail()
+        .withMessage("Email format incorrect."),
+
+    check('password', "Password is required")
+        .notEmpty()
+        .matches(/[a-z]/)
+        .withMessage("Lowercase alphabet required")
+        .matches(/[A-Z]/)
+        .withMessage("Uppercase alphabet required")
+        .matches(/[0-9]/)
+        .withMessage("Number required")
+        .matches(/[!@#$%_=+]/)
+        .withMessage("Special character required")
+        .isLength({ min: 5 })
+        .withMessage("Minimum 5 characters required")
+        .isLength({ max: 30 })
+        .withMessage("Maximum 30 characters required")
+];
+
+// Add to Cart Validation
+exports.addToCartRules = [
+    check('productId', 'Product ID is required.')
+        .notEmpty()
+        .isMongoId()
+        .withMessage('Invalid product ID.'),
+
+    check('quantity')
+        .optional()
+        .isInt({ min: 1 })
+        .withMessage('Quantity must be at least 1.')
+];
+
+// Update Cart Item Validation
+exports.updateCartItemRules = [
+    check('productId')
+        .isMongoId()
+        .withMessage('Invalid product ID.'),
+
+    check('quantity', 'Quantity is required.')
+        .notEmpty()
+        .isInt({ min: 1 })
+        .withMessage('Quantity must be at least 1.')
+];
+
+exports.removeCartItemRules = [
+    check('productId')
+        .isMongoId()
+        .withMessage('Invalid product ID.')
+];
+
+// Apply Coupon Validation
+exports.applyCouponRules = [
+    check('couponCode', 'Coupon code is required.')
+        .notEmpty()
+        .isString()
+        .withMessage('Coupon code must be a string.')
+        .trim()
+];
+
+
+// Place Order Validation
+exports.placeOrderRules = [
+    check('orderItems')
+        .isArray({ min: 1 })
+        .withMessage('At least one order item is required.'),
+
+    check('orderItems.*.product')
+        .notEmpty()
+        .withMessage('Product ID is required.')
+        .isMongoId()
+        .withMessage('Invalid product ID.'),
+
+    check('orderItems.*.quantity')
+        .notEmpty()
+        .withMessage('Quantity is required.')
+        .isInt({ min: 1 })
+        .withMessage('Quantity must be at least 1.'),
+
+    check('user')
+        .notEmpty()
+        .withMessage('User ID is required.')
+        .isMongoId()
+        .withMessage('Invalid user ID.'),
+
+    check('street')
+        .notEmpty()
+        .withMessage('Street is required.'),
+
+    check('alternate_street')
+        .optional(),
+
+    check('city')
+        .notEmpty()
+        .withMessage('City is required.'),
+
+    check('state')
+        .notEmpty()
+        .withMessage('State is required.'),
+
+    check('postal_code')
+        .notEmpty()
+        .withMessage('Postal code is required.'),
+
+    check('phone')
+        .notEmpty()
+        .withMessage('Phone number is required.')
+        .isMobilePhone()
+        .withMessage('Invalid phone number.'),
+
+    check('country')
+        .notEmpty()
+        .withMessage('Country is required.')
+];
+
+
+// Update Order Status Validation
+exports.updateOrderStatusRules = [
+    check('order_status')
+        .notEmpty()
+        .withMessage('Order status is required.')
+        .isString()
+        .withMessage('Order status must be text.')
+        .isIn(['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'])
+        .withMessage('Invalid order status.')
+];
+
+
+// Update Payment Status Validation
+exports.updatePaymentStatusRules = [
+    check('payment_status')
+        .notEmpty()
+        .withMessage('Payment status is required.')
+        .isIn(['PENDING', 'PAID'])
+        .withMessage('Payment status must be PENDING or PAID.')
+];
+
+
+// Validate Order ID in URL
+exports.orderIdRules = [
+    check('id')
+        .isMongoId()
+        .withMessage('Invalid order ID.')
+];
+
+// Validate User ID in URL
+exports.userIdRules = [
+    check('userId')
+        .isMongoId()
+        .withMessage('Invalid user ID.')
+];
+
 exports.validate = async (req, res, next) => {
 
     const errors = validationResult(req);

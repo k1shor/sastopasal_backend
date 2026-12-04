@@ -1,187 +1,440 @@
-const CartModel = require("../models/cartModel");
-const ProductModel = require("../models/productModel");
 
+const mongoose = require('mongoose')
+const CartModel = require('../models/cartModel')
+const CartItemsModel = require('../models/cartItemsModel')
+const ProductModel = require('../models/productModel')
+
+// Get existing cart or create a new cart
 const getOrCreateCart = async (userId) => {
-  let cart = await CartModel.findOne({ user: userId })
+    let cart = await CartModel.findOne({ user: userId })
 
-  if (!cart) {
-    cart = await CartModel.create({
-      user: userId,
-      items: [],
-    })
-  }
-  return cart
-}
-
-const populateCart = (query) => {
-  return query.populate({
-    path: "items.product",
-    select:
-      "name price image images stock isAvailable productType usedCondition seller",
-    populate: {
-      path: "seller",
-      select: "username",
-    },
-  })
-}
-
-exports.getCart = async (req, res) => {
-  let cart = await populateCart(CartModel.findOne({ user: req.user._id }))
-
-  if (!cart) {
-    cart = await CartModel.create({
-      user: req.user._id,
-      items: [],
-    })
-  }
-
-  res.send(cart)
-}
-
-exports.addToCart = async (req, res) => {
-  const { productId, quantity } = req.body;
-  const itemQuantity = Number(quantity || 1);
-
-  if (!productId) {
-    return res.status(400).json({ error: "Product id is required." })
-  }
-
-  if (itemQuantity < 1) {
-    return res.status(400).json({ error: "Quantity must be at least 1." })
-  }
-
-  let product = await ProductModel.findById(productId);
-
-  if (!product || !product.isAvailable) {
-    return res.status(404).json({ error: "Product not available." })
-  }
-
-  if (product.stock < itemQuantity) {
-    return res.status(400).json({ error: "Not enough product stock." })
-  }
-
-  let cart = await getOrCreateCart(req.user._id);
-  let item = cart.items.find((cartItem) => {
-    return cartItem.product.toString() === productId;
-  })
-
-  if (item) {
-    const newQuantity = item.quantity + itemQuantity;
-
-    if (product.stock < newQuantity) {
-      return res.status(400).json({ error: "Not enough product stock." });
+    if (!cart) {
+        cart = await CartModel.create({
+            user: userId,
+            items: []
+        })
     }
 
-    item.quantity = newQuantity;
-    item.price = product.price;
-  } else {
-    cart.items.push({
-      product: product._id,
-      quantity: itemQuantity,
-      price: product.price,
+    return cart
+}
+
+
+// Populate cart items and their product details
+const populateCart = async (query) => {
+    const cart = await query.populate({
+        path: 'items',
+        populate: {
+            path: 'product',
+            select: 'product_name product_price product_image count_in_stock product_status product_condition product_seller'
+        }
     })
-  }
 
-  await cart.save();
+    if (!cart) {
+        return null
+    }
 
-  cart = await populateCart(CartModel.findById(cart._id));
+    // Calculate cart total
+    const total = cart.items.reduce((sum, item) => {
+        return sum + (item.price * item.quantity)
+    }, 0)
 
-  res.send({
-    message: "Product added to cart.",
-    cart,
-  })
-};
+    return {
+        ...cart.toObject(),
+        total
+    }
+}
 
+
+// Get logged-in user's cart
+exports.getCart = async (req, res) => {
+    try {
+        let cart = await populateCart(
+            CartModel.findOne({ user: req.user._id })
+        )
+
+        if (!cart) {
+            const newCart = await CartModel.create({
+                user: req.user._id,
+                items: []
+            })
+
+            cart = await populateCart(
+                CartModel.findById(newCart._id)
+            )
+        }
+
+        res.status(200).json({
+            success: true,
+            cart
+        })
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message
+        })
+    }
+}
+
+
+// Add product to cart
+exports.addToCart = async (req, res) => {
+    try {
+        const { productId, quantity } = req.body
+
+        const itemQuantity = quantity === undefined
+            ? 1
+            : Number(quantity)
+
+        // Check whether product ID is provided
+        if (!productId) {
+            return res.status(400).json({
+                success: false,
+                message: 'Product ID is required.'
+            })
+        }
+
+        // Validate product ID
+        if (!mongoose.Types.ObjectId.isValid(productId)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid product ID.'
+            })
+        }
+
+        // Validate quantity
+        if (!Number.isInteger(itemQuantity) || itemQuantity < 1) {
+            return res.status(400).json({
+                success: false,
+                message: 'Quantity must be at least 1.'
+            })
+        }
+
+        // Find product
+        const product = await ProductModel.findById(productId)
+
+        if (!product || product.product_status !== 'Active') {
+            return res.status(404).json({
+                success: false,
+                message: 'Product not available.'
+            })
+        }
+
+        // Check available stock
+        if (product.count_in_stock < itemQuantity) {
+            return res.status(400).json({
+                success: false,
+                message: 'Not enough product stock.'
+            })
+        }
+
+        // Get or create user's cart
+        let cart = await getOrCreateCart(req.user._id)
+
+        // Check whether product already exists in cart
+        let existingItem = await CartItemsModel.findOne({
+            _id: { $in: cart.items },
+            product: productId
+        })
+
+        if (existingItem) {
+
+            const newQuantity = existingItem.quantity + itemQuantity
+
+            if (product.count_in_stock < newQuantity) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Not enough product stock.'
+                })
+            }
+
+            existingItem.quantity = newQuantity
+            existingItem.price = product.product_price
+
+            await existingItem.save()
+
+        } else {
+
+            // Create a new cart item
+            const newItem = await CartItemsModel.create({
+                product: product._id,
+                quantity: itemQuantity,
+                price: product.product_price
+            })
+
+            // Add cart item reference to cart
+            cart.items.push(newItem._id)
+        }
+
+        await cart.save()
+
+        // Get updated cart with product details
+        cart = await populateCart(
+            CartModel.findById(cart._id)
+        )
+
+        res.status(200).json({
+            success: true,
+            message: 'Product added to cart successfully.',
+            cart
+        })
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message
+        })
+    }
+}
+
+
+// Update cart item quantity
 exports.updateCartItem = async (req, res) => {
-  const itemQuantity = Number(req.body.quantity)
+    try {
+        const itemQuantity = Number(req.body.quantity)
+        const productId = req.params.productId
 
-  if (!itemQuantity || itemQuantity < 1) {
-    return res.status(400).json({ error: "Quantity must be at least 1." })
-  }
+        // Validate product ID
+        if (!mongoose.Types.ObjectId.isValid(productId)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid product ID.'
+            })
+        }
 
-  let cart = await CartModel.findOne({ user: req.user._id })
+        // Validate quantity
+        if (!Number.isInteger(itemQuantity) || itemQuantity < 1) {
+            return res.status(400).json({
+                success: false,
+                message: 'Quantity must be at least 1.'
+            })
+        }
 
-  if (!cart) {
-    return res.status(404).json({ error: "Cart not found." })
-  }
+        // Find user's cart
+        let cart = await CartModel.findOne({
+            user: req.user._id
+        })
 
-  let item = cart.items.find((cartItem) => {
-    return cartItem.product.toString() === req.params.productId;
-  })
+        if (!cart) {
+            return res.status(404).json({
+                success: false,
+                message: 'Cart not found.'
+            })
+        }
 
-  if (!item) {
-    return res.status(404).json({ error: "Product not found in cart." })
-  }
+        // Find cart item
+        const cartItem = await CartItemsModel.findOne({
+            _id: { $in: cart.items },
+            product: productId
+        })
 
-  let product = await ProductModel.findById(req.params.productId)
+        if (!cartItem) {
+            return res.status(404).json({
+                success: false,
+                message: 'Product not found in cart.'
+            })
+        }
 
-  if (!product || !product.isAvailable) {
-    return res.status(404).json({ error: "Product not available." })
-  }
+        // Find product details
+        const product = await ProductModel.findById(productId)
 
-  if (product.stock < itemQuantity) {
-    return res.status(400).json({ error: "Not enough product stock." })
-  }
+        if (!product || product.product_status !== 'Active') {
+            return res.status(404).json({
+                success: false,
+                message: 'Product not available.'
+            })
+        }
 
-  item.quantity = itemQuantity
-  item.price = product.price
+        // Check available stock
+        if (product.count_in_stock < itemQuantity) {
+            return res.status(400).json({
+                success: false,
+                message: 'Not enough product stock.'
+            })
+        }
 
-  await cart.save()
+        // Update quantity and price
+        cartItem.quantity = itemQuantity
+        cartItem.price = product.product_price
 
-  cart = await populateCart(CartModel.findById(cart._id))
+        await cartItem.save()
 
-  res.send({
-    message: "Cart item updated.",
-    cart,
-  });
-};
+        // Get updated cart
+        cart = await populateCart(
+            CartModel.findById(cart._id)
+        )
 
+        res.status(200).json({
+            success: true,
+            message: 'Cart item updated successfully.',
+            cart
+        })
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message
+        })
+    }
+}
+
+
+// Remove product from cart
 exports.removeCartItem = async (req, res) => {
-  let cart = await CartModel.findOne({ user: req.user._id })
+    try {
+        const productId = req.params.productId
 
-  if (!cart) {
-    return res.status(404).json({ error: "Cart not found." })
-  }
+        // Validate product ID
+        if (!mongoose.Types.ObjectId.isValid(productId)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid product ID.'
+            })
+        }
 
-  cart.items = cart.items.filter((cartItem) => {
-    return cartItem.product.toString() !== req.params.productId;
-  })
+        // Find user's cart
+        let cart = await CartModel.findOne({
+            user: req.user._id
+        })
 
-  await cart.save()
+        if (!cart) {
+            return res.status(404).json({
+                success: false,
+                message: 'Cart not found.'
+            })
+        }
 
-  cart = await populateCart(CartModel.findById(cart._id))
+        // Find cart item
+        const cartItem = await CartItemsModel.findOne({
+            _id: { $in: cart.items },
+            product: productId
+        })
 
-  res.send({
-    message: "Product removed from cart.",
-    cart,
-  })
+        if (!cartItem) {
+            return res.status(404).json({
+                success: false,
+                message: 'Product not found in cart.'
+            })
+        }
+
+        // Remove cart item reference from cart
+        cart.items = cart.items.filter(
+            item => item.toString() !== cartItem._id.toString()
+        )
+
+        // Delete cart item document
+        await CartItemsModel.findByIdAndDelete(cartItem._id)
+
+        // Save updated cart
+        await cart.save()
+
+        // Get updated cart
+        cart = await populateCart(
+            CartModel.findById(cart._id)
+        )
+
+        res.status(200).json({
+            success: true,
+            message: 'Product removed from cart successfully.',
+            cart
+        })
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message
+        })
+    }
 }
 
+
+// Clear user's cart
 exports.clearCart = async (req, res) => {
-  let cart = await getOrCreateCart(req.user._id)
+    try {
+        // Find user's cart
+        let cart = await CartModel.findOne({
+            user: req.user._id
+        })
 
-  cart.items = [];
-  cart.couponCode = ""
+        if (!cart) {
+            return res.status(404).json({
+                success: false,
+                message: 'Cart not found.'
+            })
+        }
 
-  await cart.save();
+        // Delete all CartItems documents
+        await CartItemsModel.deleteMany({
+            _id: { $in: cart.items }
+        })
 
-  res.send({
-    message: "Cart cleared.",
-    cart,
-  })
+        // Empty cart items array
+        cart.items = []
+
+        // Clear coupon code
+        cart.couponCode = ''
+
+        await cart.save()
+
+        // Get updated cart with total
+        cart = await populateCart(
+            CartModel.findById(cart._id)
+        )
+
+        res.status(200).json({
+            success: true,
+            message: 'Cart cleared successfully.',
+            cart
+        })
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message
+        })
+    }
 }
 
+
+// Apply coupon to cart
 exports.applyCoupon = async (req, res) => {
-  let cart = await getOrCreateCart(req.user._id)
+    try {
+        const { couponCode } = req.body
 
-  cart.couponCode = req.body.couponCode || ""
+        // Check whether coupon code is provided
+        if (
+            typeof couponCode !== 'string' ||
+            !couponCode.trim()
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: 'Coupon code is required.'
+            })
+        }
 
-  await cart.save()
+        // Find user's cart
+        let cart = await getOrCreateCart(req.user._id)
 
-  cart = await populateCart(CartModel.findById(cart._id))
+        // Save coupon code
+        cart.couponCode = couponCode.trim()
 
-  res.send({
-    message: "Coupon saved on cart.",
-    cart,
-  })
+        await cart.save()
+
+        // Get updated cart
+        cart = await populateCart(
+            CartModel.findById(cart._id)
+        )
+
+        res.status(200).json({
+            success: true,
+            message: 'Coupon saved successfully.',
+            cart
+        })
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message
+        })
+    }
 }
