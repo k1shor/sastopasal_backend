@@ -131,7 +131,7 @@ exports.resendVerification = async(req, res) =>{
     }
 
     //send token in email
-    const URL = `http://localhost:5000/verify/${tokenObj.token}`
+    const URL = `http://localhost:5000/api/verify/${tokenObj.token}`
 
     emailSender({
         from: 'noreply@something.com',
