@@ -8,7 +8,8 @@ const userSchema = new mongoose.Schema({
     },
     email:{
         type:String,
-        required: true
+        required: true,
+        unique: true
     },
     password:{
         type: String,
@@ -24,6 +25,11 @@ const userSchema = new mongoose.Schema({
     isVerified:{
         type: Boolean,
         default:false
+    },
+    sellerStatus: {
+        type: String,
+        enum: ["not_applicable", "pending", "approved", "rejected"],
+        default: "not_applicable"
     },
     address:{
         type: String,

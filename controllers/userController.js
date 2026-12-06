@@ -9,7 +9,15 @@ const jwt = require('jsonwebtoken')
 //register
 exports.register = async (req, res) => {
     //destructuring req.body
-    const {username, email, password} = req.body
+    const {username, email, password, accountType } = req.body
+
+    const role = accountType === "seller" ? 2 : 0;
+
+    if (!["customer", "seller"].includes(accountType)) {
+            return res.status(400).json({
+                error: "Select Customer or Seller account type"
+            });
+        }
 
     //check if username ia availabe or not
     let userNameExists = await UserModel.findOne({username})
@@ -33,6 +41,10 @@ exports.register = async (req, res) => {
         username,
         email,
         password: hashpassword,
+        role: role,
+        sellerStatus: accountType === "seller"
+                ? "pending"
+                : "not_applicable"
 
     })
     if(!userToRegister){

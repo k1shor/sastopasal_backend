@@ -1,7 +1,7 @@
 const { register, verifyAccout, resendVerification, getAllUsers, getUserDetails, updateUser, deleteUser, forgetPassword, resetPassword, login } = require('../controllers/userController')
 const { userRegisterRules, validate } = require('../middlewares/validations')
 
-const {} = require("../middlewares/authController")
+const {checkLogin, isSeller, isAdmin, isCustomer } = require("../middlewares/authController")
 
 const router = require('express').Router()
 
@@ -24,11 +24,16 @@ router.post('/login',login)
 // Admin only
 router.get("/admin/users", isAdmin)
 
-// Seller only
-router.get("/seller/dashboard", checkLogin, isSeller)
+// Seller dashboard access
+router.get("/seller/dashboard", checkLogin, isSeller, (req, res) => {
+    res.json({ message: "Seller access granted" });
+});
 
-// Customer only
-router.get("/customer/dashboard", checkLogin, isCustomer)
+// Customer dashboard access
+router.get("/customer/dashboard", checkLogin, isCustomer, (req, res) => {
+    res.json({ message: "Customer access granted" });
+});
+
 
 
 module.exports = router
