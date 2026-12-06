@@ -59,7 +59,7 @@ exports.register = async (req, res) => {
     console.log(tokenObj)
 
     // send it in email
-    const URL = `http://localhost:5000/verify/${tokenObj.token}`
+    const URL = `http://localhost:5000/api/verify/${tokenObj.token}`
 
     emailSender({
         from: 'noreply@something.com',
@@ -231,7 +231,7 @@ exports.forgetPassword = async(req, res) => {
     }
 
     //send token in email
-    const URL = `http://localhost:5000/resetpassword/${tokenObj.token}`
+    const URL = `http://localhost:5000/api/resetpassword/${tokenObj.token}`
     emailSender({
         from: 'noreply@something.com',
         to: user.email,
