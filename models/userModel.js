@@ -17,6 +17,8 @@ const userSchema = new mongoose.Schema({
     role:{
         type:  Number,
         required: true,
+        // 0=customer, 1=admin, 2=seller
+        enum: [0, 1, 2],
         default: 0
     },
     isVerified:{

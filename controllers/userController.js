@@ -155,14 +155,38 @@ exports.getUserDetails = async (req,res) =>{
 // update user
 exports.updateUser = async (req, res) => {
     const { username, address, phone, role, verify } = req.body
-    let user = await UserModel.findByIdAndUpdate(req.params.id, { username, address, phone, role, isVerified: verify
-    }, { new: true })
+
+    // Validate role if provided
+    if (role !== undefined && ![0, 1, 2].includes(Number(role))) {
+        return res.status(400).json({
+            error: "Invalid role. Use 0 for Customer, 1 for Admin, or 2 for Seller"
+        })
+    }
+
+    let user = await UserModel.findByIdAndUpdate(
+        req.params.id,
+        {
+            username,
+            address,
+            phone,
+            role: role !== undefined ? Number(role) : undefined,
+            isVerified: verify
+        },
+        {
+            new: true,
+            runValidators: true
+        }
+    )
 
     if (!user) {
-        return res.status(400).json({ error: "Something went wrong" })
+        return res.status(400).json({
+            error: "Something went wrong"
+        })
     }
+
     res.send(user)
 }
+
 
 // delete user
 exports.deleteUser =async (req,res) =>{
