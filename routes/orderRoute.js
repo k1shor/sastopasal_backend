@@ -1,16 +1,29 @@
-const {placeOrder, getAllOrders, getOrderById, getOrdersByUser, updateOrderStatus, cancelOrder, updatePaymentStatus} = require('../controllers/orderController')
+
+const {placeOrder, getAllOrders, getOrderById, getOrdersByUser,
+updateOrderStatus, cancelOrder, updatePaymentStatus} = require('../controllers/orderController')
 
 const router = require('express').Router()
 
-const {placeOrderRules, updateOrderStatusRules, updatePaymentStatusRules, orderIdRules,  userIdRules, validate} = require('../middlewares/validationScript')
+const {checkLogin, isAdmin, isCustomer} = require('../middlewares/authController')
 
+const {placeOrderRules, updateOrderStatusRules,updatePaymentStatusRules, orderIdRules, userIdRules, validate } = require('../middlewares/validationScript')
 
-router.post('/placeorder', placeOrderRules, validate, placeOrder)
-router.get('/getallorders', getAllOrders)
-router.get('/getorderbyid/:id', orderIdRules, validate, getOrderById)
-router.get('/getordersbyuser/:userId',userIdRules,validate, getOrdersByUser)
-router.put('/updateorderstatus/:id', orderIdRules, updateOrderStatusRules, validate, updateOrderStatus)
-router.put('/cancelorder/:id', orderIdRules, validate, cancelOrder)
-router.put('/updatepaymentstatus/:id', orderIdRules, updatePaymentStatusRules, validate, updatePaymentStatus)
+// Only logged-in customers can place orders
+router.post('/placeorder', checkLogin, isCustomer, placeOrderRules, validate, placeOrder)
+
+// Only Admin can view all orders
+router.get('/getallorders', checkLogin, isAdmin, getAllOrders)
+
+// Logged-in users can access these for now; ownership will be checked in the controller
+router.get('/getorderbyid/:id', checkLogin, orderIdRules, validate, getOrderById)
+router.get('/getordersbyuser/:userId', checkLogin, userIdRules, validate, getOrdersByUser)
+
+// Only Admin can update order and payment status
+router.put('/updateorderstatus/:id', checkLogin, isAdmin, orderIdRules, updateOrderStatusRules, validate, updateOrderStatus)
+
+// Logged-in users can request cancellation; ownership will be checked in the controller
+router.put('/cancelorder/:id', checkLogin, orderIdRules, validate, cancelOrder)
+
+router.put('/updatepaymentstatus/:id', checkLogin, isAdmin, orderIdRules, updatePaymentStatusRules, validate, updatePaymentStatus)
 
 module.exports = router

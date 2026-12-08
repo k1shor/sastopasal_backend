@@ -64,7 +64,7 @@ exports.addProduct = async (req, res) => {
             subCategory: req.body.subCategory,
             count_in_stock: req.body.count_in_stock,
             product_condition: req.body.product_condition,
-            product_seller: req.body.product_seller,
+            product_seller: req.user._id,
             product_status: req.body.product_status,
             rating: req.body.rating,
             usedCondition: req.body.usedCondition,
@@ -149,10 +149,18 @@ exports.updateProduct = async (req, res) => {
         // Find existing product
         let productToUpdate = await ProductModel.findById(req.params.id)
 
-        if(!productToUpdate){
-            return res.status(400).json({error:"Product not found"})
+       // Only Admin or the product owner can update the product
+        if (
+            req.user.role !== 1 &&
+            (
+                !productToUpdate.product_seller ||
+                productToUpdate.product_seller.toString() !== req.user._id.toString()
+            )
+        ) {
+            return res.status(403).json({
+                error: "You are not authorized to update this product"
+            });
         }
-
 
         // Validate category and subcategory
         const categoryId = req.body.category || productToUpdate.category;
@@ -183,9 +191,6 @@ exports.updateProduct = async (req, res) => {
                 error: "Selected subcategory does not belong to the selected category."
             });
         }
-	
-	
-
 
         // Update image if a new image is uploaded
         if (req.files && req.files.length > 0) {
@@ -236,7 +241,8 @@ exports.updateProduct = async (req, res) => {
             productToUpdate.product_image = imageUrls
         }
         // productToUpdate.product_name = req.body.product_name? req.body.product_name:productToUpdate.product_name or 
-        const {product_name, product_description, product_brand, product_price,category,subCategory, count_in_stock,product_condition,product_seller, product_status, rating,usedCondition, productAge, defects, repairHistory, accessories} = req.body
+        const {product_name, product_description, product_brand, product_price,category,subCategory, count_in_stock,product_condition, product_status, rating,usedCondition, productAge, defects, repairHistory, accessories} = req.body
+
 
         productToUpdate.product_name = product_name? product_name: productToUpdate.product_name
             
@@ -253,8 +259,6 @@ exports.updateProduct = async (req, res) => {
         productToUpdate.count_in_stock = count_in_stock? count_in_stock: productToUpdate.count_in_stock
 
         productToUpdate.product_condition = product_condition? product_condition: productToUpdate.product_condition
-
-        productToUpdate.product_seller = product_seller? product_seller: productToUpdate.product_seller
 
         productToUpdate.product_status = product_status? product_status: productToUpdate.product_status
 
@@ -290,6 +294,25 @@ exports.updateProduct = async (req, res) => {
 //To delete product
 exports.deleteProduct = async (req, res) => {
     try {
+        const productToDelete = await ProductModel.findById(req.params.id);
+
+        if (!productToDelete) {
+            return res.status(404).json({ error: "Product not found" });
+        }
+
+        // Only Admin or the product owner can delete the product
+        if (
+            req.user.role !== 1 &&
+            (
+                !productToDelete.product_seller ||
+                productToDelete.product_seller.toString() !== req.user._id.toString()
+            )
+        ) {
+            return res.status(403).json({
+                error: "You are not authorized to delete this product"
+            });
+        }
+
         const deletedProduct = await ProductModel.findByIdAndDelete(req.params.id);
 
         if (!deletedProduct) {

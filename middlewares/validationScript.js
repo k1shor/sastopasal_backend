@@ -146,8 +146,14 @@ exports.userRegisterRules = [
         .isLength({ min: 5 })
         .withMessage("Minimum 5 characters required")
         .isLength({ max: 30 })
-        .withMessage("Maximum 30 characters required")
+        .withMessage("Maximum 30 characters required"),
+
+    check('accountType', "Account type is required.")
+        .notEmpty()
+        .isIn(['customer', 'seller'])
+        .withMessage("Account type must be customer or seller")
 ];
+
 
 // Add to Cart Validation
 exports.addToCartRules = [
@@ -180,19 +186,21 @@ exports.removeCartItemRules = [
         .withMessage('Invalid product ID.')
 ];
 
-// Apply Coupon Validation
-exports.applyCouponRules = [
-    check('couponCode', 'Coupon code is required.')
-        .notEmpty()
-        .isString()
-        .withMessage('Coupon code must be a string.')
-        .trim()
-];
+// // Apply Coupon Validation
+// exports.applyCouponRules = [
+//     check('couponCode', 'Coupon code is required.')
+//         .notEmpty()
+//         .isString()
+//         .withMessage('Coupon code must be a string.')
+//         .trim()
+// ];
 
 
 // Place Order Validation
 exports.placeOrderRules = [
     check('orderItems')
+        .notEmpty()
+        .withMessage('Order items are required.')
         .isArray({ min: 1 })
         .withMessage('At least one order item is required.'),
 
@@ -208,18 +216,14 @@ exports.placeOrderRules = [
         .isInt({ min: 1 })
         .withMessage('Quantity must be at least 1.'),
 
-    check('user')
-        .notEmpty()
-        .withMessage('User ID is required.')
-        .isMongoId()
-        .withMessage('Invalid user ID.'),
-
     check('street')
         .notEmpty()
         .withMessage('Street is required.'),
 
     check('alternate_street')
-        .optional(),
+        .optional()
+        .isString()
+        .withMessage('Alternate street must be text.'),
 
     check('city')
         .notEmpty()

@@ -1,4 +1,3 @@
-
 const mongoose = require('mongoose')
 const CartModel = require('../models/cartModel')
 const CartItemsModel = require('../models/cartItemsModel')
@@ -43,7 +42,6 @@ const populateCart = async (query) => {
         total
     }
 }
-
 
 // Get logged-in user's cart
 exports.getCart = async (req, res) => {
@@ -348,93 +346,93 @@ exports.removeCartItem = async (req, res) => {
 }
 
 
-// Clear user's cart
-exports.clearCart = async (req, res) => {
-    try {
-        // Find user's cart
-        let cart = await CartModel.findOne({
-            user: req.user._id
-        })
+// // Clear user's cart
+// exports.clearCart = async (req, res) => {
+//     try {
+//         // Find user's cart
+//         let cart = await CartModel.findOne({
+//             user: req.user._id
+//         })
 
-        if (!cart) {
-            return res.status(404).json({
-                success: false,
-                message: 'Cart not found.'
-            })
-        }
+//         if (!cart) {
+//             return res.status(404).json({
+//                 success: false,
+//                 message: 'Cart not found.'
+//             })
+//         }
 
-        // Delete all CartItems documents
-        await CartItemsModel.deleteMany({
-            _id: { $in: cart.items }
-        })
+//         // Delete all CartItems documents
+//         await CartItemsModel.deleteMany({
+//             _id: { $in: cart.items }
+//         })
 
-        // Empty cart items array
-        cart.items = []
+//         // Empty cart items array
+//         cart.items = []
 
-        // Clear coupon code
-        cart.couponCode = ''
+//         // Clear coupon code
+//         cart.couponCode = ''
 
-        await cart.save()
+//         await cart.save()
 
-        // Get updated cart with total
-        cart = await populateCart(
-            CartModel.findById(cart._id)
-        )
+//         // Get updated cart with total
+//         cart = await populateCart(
+//             CartModel.findById(cart._id)
+//         )
 
-        res.status(200).json({
-            success: true,
-            message: 'Cart cleared successfully.',
-            cart
-        })
+//         res.status(200).json({
+//             success: true,
+//             message: 'Cart cleared successfully.',
+//             cart
+//         })
 
-    } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: error.message
-        })
-    }
-}
+//     } catch (error) {
+//         res.status(500).json({
+//             success: false,
+//             message: error.message
+//         })
+//     }
+// }
 
 
-// Apply coupon to cart
-exports.applyCoupon = async (req, res) => {
-    try {
-        const { couponCode } = req.body
+// // Apply coupon to cart
+// exports.applyCoupon = async (req, res) => {
+//     try {
+//         const { couponCode } = req.body
 
-        // Check whether coupon code is provided
-        if (
-            typeof couponCode !== 'string' ||
-            !couponCode.trim()
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: 'Coupon code is required.'
-            })
-        }
+//         // Check whether coupon code is provided
+//         if (
+//             typeof couponCode !== 'string' ||
+//             !couponCode.trim()
+//         ) {
+//             return res.status(400).json({
+//                 success: false,
+//                 message: 'Coupon code is required.'
+//             })
+//         }
 
-        // Find user's cart
-        let cart = await getOrCreateCart(req.user._id)
+//         // Find user's cart
+//         let cart = await getOrCreateCart(req.user._id)
 
-        // Save coupon code
-        cart.couponCode = couponCode.trim()
+//         // Save coupon code
+//         cart.couponCode = couponCode.trim()
 
-        await cart.save()
+//         await cart.save()
 
-        // Get updated cart
-        cart = await populateCart(
-            CartModel.findById(cart._id)
-        )
+//         // Get updated cart
+//         cart = await populateCart(
+//             CartModel.findById(cart._id)
+//         )
 
-        res.status(200).json({
-            success: true,
-            message: 'Coupon saved successfully.',
-            cart
-        })
+//         res.status(200).json({
+//             success: true,
+//             message: 'Coupon saved successfully.',
+//             cart
+//         })
 
-    } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: error.message
-        })
-    }
-}
+//     } catch (error) {
+//         res.status(500).json({
+//             success: false,
+//             message: error.message
+//         })
+//     }
+// }

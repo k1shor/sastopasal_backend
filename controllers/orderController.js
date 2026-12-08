@@ -1,45 +1,124 @@
 const OrderModel = require('../models/orderModel')
 const OrderItemsModel = require('../models/orderItemsModel')
 
-//Place order 
+const ProductModel = require('../models/productModel')
+
+
+// Place order
 exports.placeOrder = async (req, res) => {
-    let orderItemsIds = await Promise.all(req.body.orderItems.map(async orderItem => {
-        let orderItemToAdd = await OrderItemsModel.create({
-            product: orderItem.product,
-            quantity: orderItem.quantity
-        })
-        if(!orderItemToAdd){
-            return res.status(400).json({error: "Failed to add product"})
+    let orderItemsIds = []
+    let deductedStock = []
+
+    try {
+        const { orderItems } = req.body
+
+        if (!Array.isArray(orderItems) || orderItems.length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: "At least one order item is required."
+            })
         }
-        return orderItemToAdd._id
-    })
-    )
-    let individual_total = await Promise.all(
-        orderItemsIds.map(async(orderItemId)=>{
-            let orderItem = await OrderItemsModel.findById(orderItemId).populate('product')
-            return orderItem.product.product_price * orderItem.quantity
+
+        let orderTotal = 0
+
+        // Check and deduct stock for each product
+        for (const item of orderItems) {
+
+            const product = await ProductModel.findOneAndUpdate(
+                {
+                    _id: item.product,
+                    product_status: "Active",
+                    count_in_stock: { $gte: item.quantity }
+                },
+                {
+                    $inc: { count_in_stock: -item.quantity }
+                },
+                {
+                    new: true,
+                    runValidators: true
+                }
+            )
+
+            if (!product) {
+                const existingProduct = await ProductModel.findById(item.product)
+
+                if (!existingProduct || existingProduct.product_status !== "Active") {
+                    throw new Error(`Product ${item.product} is not available.`)
+                }
+
+                throw new Error(`Not enough stock for ${existingProduct.product_name}.`)
+            }
+
+            // Record deducted stock so it can be restored if order creation fails
+            deductedStock.push({
+                productId: product._id,
+                quantity: item.quantity
+            })
+
+            orderTotal += product.product_price * item.quantity
+        }
+
+        // Create order items
+        for (const item of orderItems) {
+            const orderItem = await OrderItemsModel.create({
+                product: item.product,
+                quantity: item.quantity
+            })
+
+            orderItemsIds.push(orderItem._id)
+        }
+
+        // Create order
+        const orderToPlace = await OrderModel.create({
+            orderItems: orderItemsIds,
+            user: req.user._id,
+            street: req.body.street,
+            alternate_street: req.body.alternate_street,
+            city: req.body.city,
+            state: req.body.state,
+            postal_code: req.body.postal_code,
+            phone: req.body.phone,
+            country: req.body.country,
+            payment_method: "COD",
+            order_total: orderTotal
         })
-    )
-    let order_total = individual_total.reduce((acc, cur)=> { return acc + cur})
 
-    let orderToPlace = await OrderModel.create({
-        orderItems: orderItemsIds,
-        user: req.body.user,
-        street: req.body.street,
-        alternate_street: req.body.alternate_street,
-        city:req.body.city,
-        state: req.body.state,
-        postal_code: req.body.postal_code,
-        phone: req.body.phone,
-        country: req.body.country,
-        order_total: order_total
-    })
-    if(!orderToPlace){
-        return res.status(400).json({error:"Failed to place order"})
+        res.status(201).json({
+            success: true,
+            message: "Order placed successfully",
+            orderToPlace
+        })
+
+    } catch (error) {
+
+        // Restore deducted stock if order placement fails
+        for (const item of deductedStock) {
+            try {
+                await ProductModel.findByIdAndUpdate(
+                    item.productId,
+                    {
+                        $inc: { count_in_stock: item.quantity }
+                    }
+                )
+            } catch (restoreError) {
+                console.error("Failed to restore product stock:", restoreError.message)
+            }
+        }
+
+        // Delete any order items created during the failed operation
+        if (orderItemsIds.length > 0) {
+            await OrderItemsModel.deleteMany({
+                _id: { $in: orderItemsIds }
+            })
+        }
+
+        res.status(400).json({
+            success: false,
+            message: "Failed to place order",
+            error: error.message
+        })
     }
-    res.send({success: true, message: "Order palced successfully", orderToPlace})
 }
-
 
 // Get all orders
 exports.getAllOrders = async (req, res) => {
@@ -80,10 +159,19 @@ exports.getOrderById = async (req, res) => {
                 }
             })
 
-        if (!order) {
-            return res.status(404).json({
+            if (!order) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Order not found"
+                })
+            }
+            if (
+                req.user.role !== 1 &&
+                (!order.user || order.user._id.toString() !== req.user._id.toString())
+            ) {
+            return res.status(403).json({
                 success: false,
-                message: "Order not found"
+                message: "You are not authorized to view this order."
             })
         }
 
@@ -103,6 +191,16 @@ exports.getOrderById = async (req, res) => {
 
 // Get orders by user
 exports.getOrdersByUser = async (req, res) => {
+
+    if (
+        req.user.role !== 1 &&
+        req.params.userId !== req.user._id.toString()
+    ) {
+        return res.status(403).json({
+            success: false,
+            message: "You are not authorized to view these orders."
+        })
+    }
     try {
         const orders = await OrderModel.find({ user: req.params.userId })
             .populate('user', 'username email')
@@ -164,10 +262,11 @@ exports.updateOrderStatus = async (req, res) => {
     }
 }
 
+
 // Cancel order
 exports.cancelOrder = async (req, res) => {
     try {
-        const order = await OrderModel.findById(req.params.id);
+        const order = await OrderModel.findById(req.params.id)
 
         if (!order) {
             return res.status(404).json({
@@ -176,18 +275,44 @@ exports.cancelOrder = async (req, res) => {
             })
         }
 
-        if (order.order_status !== "PENDING") {
+        if (
+            req.user.role !== 1 &&
+            (!order.user || order.user.toString() !== req.user._id.toString())
+        ) {
+            return res.status(403).json({
+                success: false,
+                message: "You are not authorized to cancel this order."
+            })
+        }
+
+        // Atomically cancel only a pending order
+        const updatedOrder = await OrderModel.findOneAndUpdate(
+            {
+                _id: req.params.id,
+                order_status: "PENDING"
+            },
+            { $set: { order_status: "CANCELLED" } },
+            { new: true, runValidators: true }
+        )
+
+        if (!updatedOrder) {
             return res.status(400).json({
                 success: false,
                 message: "Only pending orders can be cancelled"
             })
         }
 
-        const updatedOrder = await OrderModel.findByIdAndUpdate(
-            req.params.id,
-            { order_status: "CANCELLED" },
-            { new: true, runValidators: false }
-        )
+        // Restore product stock only after successful cancellation
+        const orderItems = await OrderItemsModel.find({
+            _id: { $in: updatedOrder.orderItems }
+        })
+
+        for (const item of orderItems) {
+            await ProductModel.findByIdAndUpdate(
+                item.product,
+                { $inc: { count_in_stock: item.quantity } }
+            )
+        }
 
         res.status(200).json({
             success: true,
