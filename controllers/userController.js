@@ -33,7 +33,6 @@ exports.register = async (req, res) => {
 
     //  encrypt password
     let salt = await bcrypt.genSalt(saltRound)
-    console.log(salt)
     let hashpassword = await bcrypt.hash(password, salt)
 
     // add user
@@ -56,7 +55,6 @@ exports.register = async (req, res) => {
         token: crypto.randomBytes(16).toString('hex'),
         user: userToRegister._id
     })
-    console.log(tokenObj)
 
     // send it in email
     const URL = `http://localhost:5000/api/verify/${tokenObj.token}`
@@ -70,12 +68,14 @@ exports.register = async (req, res) => {
         html: `<a href = '${URL}'> <button>Verify Now</button> </a>`
     })
   
+    // send message to user without exposing password
+    const { password: _, ...safeUser } = userToRegister.toObject();
 
-    // send message to user
-    res.send({
-        userToRegister, 
-        message:"User Registered Sucessfully", 
-        success: true})
+    res.status(201).json({
+        user: safeUser,
+        message: "User Registered Successfully",
+        success: true
+    });
 }
 
 //verify account
@@ -146,72 +146,127 @@ exports.resendVerification = async(req, res) =>{
      res.send({message: "Email verification link has been sent to your email"})
 }
 
-//get all users
-exports.getAllUsers = async(req, res) =>{
-    let users = await UserModel.find()
-    if(!users){
-        return res.status(400).json({error:"Something went wrong"})
-    }
-    res.send(users)
-}
 
-//get user details
-exports.getUserDetails = async (req,res) =>{
-    let user = await UserModel.findById(req.params.id)
-     if(!user){
-        return res.status(400).json({error:"Something went wrong"})
+// get all users
+exports.getAllUsers = async (req, res) => {
+    try {
+        let users = await UserModel.find().select("-password");
+
+        if (!users) {
+            return res.status(400).json({
+                error: "Something went wrong"
+            });
+        }
+
+        res.status(200).json(users);
+
+    } catch (error) {
+        return res.status(500).json({
+            error: "Something went wrong"
+        });
     }
-    res.send(user)
-}
+};
+
+// get user details
+exports.getUserDetails = async (req, res) => {
+    try {
+        let user = await UserModel.findById(req.params.id)
+            .select("-password");
+
+        if (!user) {
+            return res.status(404).json({
+                error: "User not found"
+            });
+        }
+
+        res.status(200).json(user);
+
+    } catch (error) {
+        return res.status(500).json({
+            error: "Something went wrong"
+        });
+    }
+};
+
+
 
 // update user
 exports.updateUser = async (req, res) => {
-    const { username, address, phone, role, verify } = req.body
+    try {
+        const { username, address, phone, role, verify } = req.body;
 
-    // Validate role if provided
-    if (role !== undefined && ![0, 1, 2].includes(Number(role))) {
-        return res.status(400).json({
-            error: "Invalid role. Use 0 for Customer, 1 for Admin, or 2 for Seller"
-        })
-    }
-
-    let user = await UserModel.findByIdAndUpdate(
-        req.params.id,
-        {
-            username,
-            address,
-            phone,
-            role: role !== undefined ? Number(role) : undefined,
-            isVerified: verify
-        },
-        {
-            new: true,
-            runValidators: true
+        // Only Admin can change role or verification status
+        if (
+            (role !== undefined || verify !== undefined) &&
+            req.user.role !== 1
+        ) {
+            return res.status(403).json({
+                error: "Only Admin can change role or verification status"
+            });
         }
-    )
 
-    if (!user) {
-        return res.status(400).json({
+        // Validate role if provided
+        if (role !== undefined && ![0, 1, 2].includes(Number(role))) {
+            return res.status(400).json({
+                error: "Invalid role. Use 0 for Customer, 1 for Admin, or 2 for Seller"
+            });
+        }
+
+        let user = await UserModel.findByIdAndUpdate(
+            req.params.id,
+            {
+                username,
+                address,
+                phone,
+                ...(role !== undefined && { role: Number(role) }),
+                ...(verify !== undefined && { isVerified: verify })
+            },
+            {
+                new: true,
+                runValidators: true
+            }
+        ).select("-password");
+
+        if (!user) {
+            return res.status(404).json({
+                error: "User not found"
+            });
+        }
+
+        res.status(200).json(user);
+
+    } catch (error) {
+        return res.status(500).json({
             error: "Something went wrong"
-        })
+        });
     }
-
-    res.send(user)
-}
+};
 
 
 // delete user
-exports.deleteUser =async (req,res) =>{
-    let deletedUser = await UserModel.findByIdAndDelete(req.params.id)
-    if(!deletedUser){
-        return res.status(400).json({error:"User not found"})
+exports.deleteUser = async (req, res) => {
+    try {
+        let deletedUser = await UserModel.findByIdAndDelete(req.params.id)
+            .select("-password");
+
+        if (!deletedUser) {
+            return res.status(404).json({
+                error: "User not found"
+            });
+        }
+
+        res.status(200).json({
+            message: "User deleted successfully",
+            deletedUser,
+            success: true
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            error: "Something went wrong"
+        });
     }
-    res.send({
-        message:"User deleted sucessfully",
-        deletedUser,
-        success:true
-    })
-}
+};
 
 //forget password
 exports.forgetPassword = async(req, res) => {
@@ -312,3 +367,86 @@ exports.login = async(req, res)=>{
         email: user.email
     }})
 }
+
+// Get pending seller applications
+exports.getPendingSellerApplications = async (req, res) => {
+    try {
+        const sellers = await UserModel.find({
+            role: 2,
+            sellerStatus: "pending"
+        })
+        .select("-password")
+        .sort({ createdAt: -1 });
+
+        res.status(200).json({
+            success: true,
+            count: sellers.length,
+            sellers
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: "Failed to retrieve seller applications"
+        });
+    }
+};
+
+
+// Approve or reject seller application
+exports.updateSellerApplicationStatus = async (req, res) => {
+    try {
+        const { sellerStatus } = req.body;
+
+        if (!["approved", "rejected"].includes(sellerStatus)) {
+            return res.status(400).json({
+                success: false,
+                message: "Seller status must be approved or rejected"
+            });
+        }
+
+        const seller = await UserModel.findOne({
+            _id: req.params.id,
+            role: 2
+        });
+
+        if (!seller) {
+            return res.status(404).json({
+                success: false,
+                message: "Seller not found"
+            });
+        }
+
+        if (seller.sellerStatus !== "pending") {
+            return res.status(400).json({
+                success: false,
+                message: "This seller application is not pending"
+            });
+        }
+
+        if (sellerStatus === "approved" && !seller.isVerified) {
+            return res.status(400).json({
+                success: false,
+                message: "Seller must verify their email before approval"
+            });
+        }
+
+        seller.sellerStatus = sellerStatus;
+        await seller.save();
+
+        const { password, ...safeSeller } = seller.toObject();
+
+        res.status(200).json({
+            success: true,
+            message: `Seller application ${sellerStatus} successfully`,
+            seller: safeSeller
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: "Failed to update seller application",
+            error: error.message
+        });
+    }
+};
