@@ -11,10 +11,15 @@ const tokenSchema = new mongoose.Schema({
         type : ObjectId,
         ref:"User"
     },
+    purpose: {
+        type: String,
+        enum: ["verification", "password-reset"],
+        default: "verification"
+    },
     createdAt:{
         type: Date,
         default: Date.now(),
-        expires: '24hr'
+        expires: '86400'
     }
 })
 

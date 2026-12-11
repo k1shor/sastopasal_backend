@@ -53,6 +53,7 @@ exports.register = async (req, res) => {
     // generatee verification token 
     const tokenObj = await TokenModel.create({
         token: crypto.randomBytes(16).toString('hex'),
+        purpose: "verification",
         user: userToRegister._id
     })
 
@@ -122,8 +123,9 @@ exports.resendVerification = async(req, res) =>{
     }
 
     //generate verification token
-     const tokenObj = await TokenModel.create({
+    const tokenObj = await TokenModel.create({
         token: crypto.randomBytes(16).toString('hex'),
+        purpose: "verification",
         user: user._id
     })
     if(!tokenObj){
@@ -268,69 +270,156 @@ exports.deleteUser = async (req, res) => {
     }
 };
 
-//forget password
-exports.forgetPassword = async(req, res) => {
-    //check if email is registered or not
-    let user = await UserModel.findOne({email: req.body.email})
-    if(!user){
-     return res.status(400).json({error:"Email not found"})
+// Forget password
+exports.forgetPassword = async (req, res) => {
+    try {
+        const { email } = req.body;
+
+        if (!email) {
+            return res.status(400).json({
+                error: "Email address is required"
+            });
+        }
+
+        const user = await UserModel.findOne({
+            email: email.trim().toLowerCase()
+        });
+
+        // Do not reveal whether an email is registered
+        if (!user) {
+            return res.status(200).json({
+                success: true,
+                message: "If an account exists with this email, a password reset link has been sent."
+            });
+        }
+
+        // Generate secure reset token
+        const resetToken = crypto.randomBytes(32).toString("hex");
+
+        const tokenObj = await TokenModel.create({
+            token: resetToken,
+            user: user._id,
+            purpose: "password-reset",
+            createdAt: new Date()
+        });
+
+        if (!tokenObj) {
+            throw new Error("Unable to generate reset token");
+        }
+
+        // Frontend reset page URL
+        const frontendURL =
+            process.env.FRONTEND_URL || "http://localhost:3000";
+
+        const resetURL =
+            `${frontendURL}/reset-password/${resetToken}`;
+
+        // Send reset email
+        await emailSender({
+            from: "noreply@something.com",
+            to: user.email,
+            subject: "Sasto Pasal - Password Reset",
+            text: `Click this link to reset your password: ${resetURL}`,
+            html: `
+                <div style="font-family: Arial, sans-serif;">
+                    <h2>Password Reset Request</h2>
+                    <p>Hello ${user.username},</p>
+                    <p>We received a request to reset your Sasto Pasal password.</p>
+                    <p>Click the button below to create a new password.</p>
+                    <a href="${resetURL}"
+                       style="background:#16a34a;
+                       color:white;
+                       padding:12px 20px;
+                       text-decoration:none;
+                       border-radius:5px;
+                       display:inline-block;">
+                       Reset Password
+                    </a>
+                    <p>If you did not request this, please ignore this email.</p>
+                </div>
+            `
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: "If an account exists with this email, a password reset link has been sent."
+        });
+
+    } catch (error) {
+        console.error("Forgot password error:", error);
+
+        return res.status(500).json({
+            error: "Unable to send password reset email."
+        });
     }
-
-    //generate token to reset password
-    let tokenObj = await TokenModel.create({
-        token: crypto.randomBytes(24).toString('hex'),
-        user: user._id
-    })
-    if(!tokenObj){
-        return res.status(400).json({error:"Something went wrong"})
-    }
-
-    //send token in email
-    const URL = `http://localhost:5000/api/resetpassword/${tokenObj.token}`
-    emailSender({
-        from: 'noreply@something.com',
-        to: user.email,
-        subject: 'Password reset email',
-        text: `Click on the following link to rest your account.${URL}`,
-        html: `<a href = '${URL}'> <button>Reset password</button> </a>`
-    })
-
-
-    //send message to user
-      res.send({message:"Password reset link has been sent to your email"})
-}
+};
 
 //reset password
-exports.resetPassword = async(req, res)=>{
-    //check if token is valid or not
-    let tokenObj = await TokenModel.findOne({token: req.params.token})
+// Reset password
+exports.resetPassword = async (req, res) => {
+    try {
+        const { password } = req.body;
 
-    if(!tokenObj){
-        return res.status(400).json({error:"Invalid token or token may have expired"})
+        if (!password || password.length < 6) {
+            return res.status(400).json({
+                error: "Password must contain at least 6 characters"
+            });
+        }
+
+        // Find reset token
+        const tokenObj = await TokenModel.findOne({
+            token: req.params.token,
+            purpose: "password-reset"
+        });
+
+        if (!tokenObj) {
+            return res.status(400).json({
+                error: "Invalid or already used reset link"
+            });
+        }
+
+        // Check token expiry (15 minutes)
+        const tokenAge = Date.now() - tokenObj.createdAt.getTime();
+
+        if (tokenAge > 15 * 60 * 1000) {
+            await TokenModel.findByIdAndDelete(tokenObj._id);
+
+            return res.status(400).json({
+                error: "Password reset link has expired. Please request a new one."
+            });
+        }
+
+        // Find associated user
+        const user = await UserModel.findById(tokenObj.user);
+
+        if (!user) {
+            return res.status(404).json({
+                error: "User not found"
+            });
+        }
+
+        // Hash new password
+        const salt = await bcrypt.genSalt(saltRound);
+        user.password = await bcrypt.hash(password, salt);
+
+        await user.save();
+
+        // Delete token so it cannot be reused
+        await TokenModel.findByIdAndDelete(tokenObj._id);
+
+        return res.status(200).json({
+            success: true,
+            message: "Password reset successfully. You can now login."
+        });
+
+    } catch (error) {
+        console.error("Reset password error:", error);
+
+        return res.status(500).json({
+            error: "Unable to reset password"
+        });
     }
-
-    //find user
-    let user = await UserModel.findById(tokenObj.user)
-    if(!user){
-         return res.status(400).json({error:"User not found"})
-    }
-
-    //encrypt password
-    let salt = await bcrypt.genSalt(saltRound)
-    let hashedPassword = await bcrypt.hash(req.body.password, salt)
-
-    //update password and save user
-    user.password = hashedPassword
-    user = await user.save()
-    if(!user){
-        return res.status(400).json({error:"User not found"})
-    }
-
-    //send message to user
-    res.send({message: "Password reset successfully"})
-}
-
-
+};
 
 // login
 exports.login = async (req, res) => {
