@@ -103,6 +103,95 @@ exports.productAddRules = [
         .withMessage('Accessories must be text')
 ];
 
+// Place Order Validation
+exports.placeOrderRules = [
+    check('orderItems')
+        .notEmpty()
+        .withMessage('Order items are required.')
+        .isArray({ min: 1 })
+        .withMessage('At least one order item is required.'),
+
+    check('orderItems.*.product')
+        .notEmpty()
+        .withMessage('Product ID is required.')
+        .isMongoId()
+        .withMessage('Invalid product ID.'),
+
+    check('orderItems.*.quantity')
+        .notEmpty()
+        .withMessage('Quantity is required.')
+        .isInt({ min: 1 })
+        .withMessage('Quantity must be at least 1.'),
+
+    check('street')
+        .notEmpty()
+        .withMessage('Street is required.'),
+
+    check('alternate_street')
+        .optional()
+        .isString()
+        .withMessage('Alternate street must be text.'),
+
+    check('city')
+        .notEmpty()
+        .withMessage('City is required.'),
+
+    check('state')
+        .notEmpty()
+        .withMessage('State is required.'),
+
+    check('postal_code')
+        .notEmpty()
+        .withMessage('Postal code is required.'),
+
+    check('phone')
+        .notEmpty()
+        .withMessage('Phone number is required.')
+        .isMobilePhone()
+        .withMessage('Invalid phone number.'),
+
+    check('country')
+        .notEmpty()
+        .withMessage('Country is required.')
+];
+
+
+// Update Order Status Validation
+exports.updateOrderStatusRules = [
+    check('order_status')
+        .notEmpty()
+        .withMessage('Order status is required.')
+        .isString()
+        .withMessage('Order status must be text.')
+        .isIn(['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'])
+        .withMessage('Invalid order status.')
+];
+
+
+// Update Payment Status Validation
+exports.updatePaymentStatusRules = [
+    check('payment_status')
+        .notEmpty()
+        .withMessage('Payment status is required.')
+        .isIn(['PENDING', 'PAID'])
+        .withMessage('Payment status must be PENDING or PAID.')
+];
+
+
+// Validate Order ID in URL
+exports.orderIdRules = [
+    check('id')
+        .isMongoId()
+        .withMessage('Invalid order ID.')
+];
+
+// Validate User ID in URL
+exports.userIdRules = [
+    check('userId')
+        .isMongoId()
+        .withMessage('Invalid user ID.')
+];
+
 
 exports.validate = async (req, res, next) => {
 

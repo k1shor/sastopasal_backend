@@ -1,17 +1,31 @@
 
 const router = require("express").Router();
 
-const { createReview, getProductReviews, deleteReview } = require("../controllers/reviewController");
+const {
+    createReview,
+    getProductReviews,
+    deleteReview,
+    getMyReviews,
+    getSellerProductReviews
+} = require("../controllers/reviewController");
 
-const { checkLogin } = require("../middlewares/authController");
+const {
+    checkLogin
+} = require("../middlewares/authController");
 
-// Get all reviews for a product
+// Get reviews for a particular product
 router.get("/product/:productId", getProductReviews);
 
-// Create a review (login required)
+// Customer: Get reviews written by the logged-in customer
+router.get("/my-reviews", checkLogin, getMyReviews);
+
+// Seller: Get reviews received by the seller's products
+router.get("/seller-reviews", checkLogin, getSellerProductReviews);
+
+// Create a review
 router.post("/", checkLogin, createReview);
 
-// Delete a review (owner or admin authorization in controller)
+// Delete a review
 router.delete("/:id", checkLogin, deleteReview);
 
 module.exports = router;
