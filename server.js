@@ -7,7 +7,8 @@ require("./config/db")
 const CategoryRouter = require('./routes/categoryRoutes');
 const ProductRouter = require('./routes/productRoute');
 const UserRouter = require('./routes/userRoutes');
-// const OrderRouter = require('./routes/orderRoutes');
+const OrderRouter = require('./routes/orderRoutes');
+const CartRouter = require('./routes/cartRoutes');
 const wishlistRouter = require("./routes/wishlistRoutes");
 const reviewRouter = require("./routes/reviewRoutes");
 
@@ -26,7 +27,8 @@ const PORT = process.env.PORT;
 app.use('/api', CategoryRouter);
 app.use('/api', ProductRouter);
 app.use('/api', UserRouter);
-// app.use('/api', OrderRouter);
+app.use('/api', OrderRouter);
+app.use('/api', CartRouter);
 app.use('/api/wishlist', wishlistRouter);
 app.use("/api/reviews", reviewRouter);
 

@@ -1,7 +1,6 @@
 const { check, validationResult } = require('express-validator');
 
 exports.productAddRules = [
-
     // Product Name
     check('product_name', "Product name is required.")
         .notEmpty()
@@ -28,13 +27,13 @@ exports.productAddRules = [
 
     // Category
     check('category', "Category is required.")
-        .notEmpty()
+        .optional()
         .isMongoId()
         .withMessage("Category must be a MongoDB ID"),
 
     // Sub Category
-    check('subCategory', "Sub Category is required.")
-        .notEmpty()
+    check('subCategory')
+        .optional()
         .isMongoId()
         .withMessage("Sub Category must be a MongoDB ID"),
 
@@ -103,6 +102,100 @@ exports.productAddRules = [
         .withMessage('Accessories must be text')
 ];
 
+// Category Add Validation
+exports.categoryAddRules = [
+    check('category_name', "Category name is required")
+        .notEmpty()
+        .isLength({ min: 3 })
+        .withMessage("Category must be at least 3 characters")
+];
+
+// Category Update Validation
+exports.categoryUpdateRules = [
+    check('category_name')
+        .optional()
+        .isLength({ min: 3 })
+        .withMessage("Category must be at least 3 characters")
+];
+
+// User Registration Validation
+exports.userRegisterRules = [
+    check('username', "Username is required.")
+        .notEmpty()
+        .isLength({ min: 3 })
+        .withMessage("Username must be at least 3 characters")
+        .not()
+        .isIn(['admin', 'test', 'user', 'USER'])
+        .withMessage("Username not available"),
+
+    check('email', "Email is required")
+        .notEmpty()
+        .isEmail()
+        .withMessage("Email format incorrect."),
+
+    check('password', "Password is required")
+        .notEmpty()
+        .matches(/[a-z]/)
+        .withMessage("Lowercase alphabet required")
+        .matches(/[A-Z]/)
+        .withMessage("Uppercase alphabet required")
+        .matches(/[0-9]/)
+        .withMessage("Number required")
+        .matches(/[!@#$%_=+]/)
+        .withMessage("Special character required")
+        .isLength({ min: 5 })
+        .withMessage("Minimum 5 characters required")
+        .isLength({ max: 30 })
+        .withMessage("Maximum 30 characters required"),
+
+    check('accountType', "Account type is required.")
+        .notEmpty()
+        .isIn(['customer', 'seller'])
+        .withMessage("Account type must be customer or seller")
+];
+
+
+// Add to Cart Validation
+exports.addToCartRules = [
+    check('productId', 'Product ID is required.')
+        .notEmpty()
+        .isMongoId()
+        .withMessage('Invalid product ID.'),
+
+    check('quantity')
+        .optional()
+        .isInt({ min: 1 })
+        .withMessage('Quantity must be at least 1.')
+];
+
+// Update Cart Item Validation
+exports.updateCartItemRules = [
+    check('productId')
+        .isMongoId()
+        .withMessage('Invalid product ID.'),
+
+    check('quantity', 'Quantity is required.')
+        .notEmpty()
+        .isInt({ min: 1 })
+        .withMessage('Quantity must be at least 1.')
+];
+
+exports.removeCartItemRules = [
+    check('productId')
+        .isMongoId()
+        .withMessage('Invalid product ID.')
+];
+
+// // Apply Coupon Validation
+// exports.applyCouponRules = [
+//     check('couponCode', 'Coupon code is required.')
+//         .notEmpty()
+//         .isString()
+//         .withMessage('Coupon code must be a string.')
+//         .trim()
+// ];
+
+
 // Place Order Validation
 exports.placeOrderRules = [
     check('orderItems')
@@ -122,6 +215,10 @@ exports.placeOrderRules = [
         .withMessage('Quantity is required.')
         .isInt({ min: 1 })
         .withMessage('Quantity must be at least 1.'),
+
+    check('fullName')
+    .notEmpty()
+    .withMessage('Full name is required.'),
 
     check('street')
         .notEmpty()
@@ -192,7 +289,6 @@ exports.userIdRules = [
         .withMessage('Invalid user ID.')
 ];
 
-
 exports.validate = async (req, res, next) => {
 
     const errors = validationResult(req);
@@ -205,4 +301,3 @@ exports.validate = async (req, res, next) => {
         });
     }
 };
-
