@@ -354,7 +354,6 @@ exports.forgetPassword = async (req, res) => {
     }
 };
 
-//reset password
 // Reset password
 exports.resetPassword = async (req, res) => {
     try {
