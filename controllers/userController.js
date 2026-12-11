@@ -331,42 +331,62 @@ exports.resetPassword = async(req, res)=>{
 }
 
 
-//login
-exports.login = async(req, res)=>{
-    const {email,password} = req.body
-    //check if email is registered or not
-    let user = await UserModel.findOne({email})
-    if(!user){
-        return res.status(400).json({error:"Email not registered"})
+
+// login
+exports.login = async (req, res) => {
+
+    const { email, password } = req.body;
+
+    // Check if email is registered
+    let user = await UserModel.findOne({ email });
+
+    if (!user) {
+        return res.status(400).json({
+            error: "Email not registered"
+        });
     }
 
-    //check if password is correct
-    let passwordMatch = await bcrypt.compare(password, user.password)
-    if(!passwordMatch){
-        return res.status(400).json({error:"Email and password do not match"})
+    // Check if password is correct
+    let passwordMatch = await bcrypt.compare(password, user.password);
+
+    if (!passwordMatch) {
+        return res.status(400).json({
+            error: "Email and password do not match"
+        });
     }
 
-    //check if user is verified or not
-    if(!user.isVerified){
-        return res.status(400).json({error:"User not verified"})
+    // Check if user is verified
+    if (!user.isVerified) {
+        return res.status(400).json({
+            error: "User not verified"
+        });
     }
 
-    //generate login token using jet(json web token)
+    // Generate login token
     let token = jwt.sign({
         username: user.username,
-        email: email,
+        email: user.email,
         role: user.role,
-        _id: user._id
-    }, process.env.JWT_SECRET,{expiresIn: '24h'})
-
-    //send message/login token to frontend
-    res.send({token, message:"Login Sucessful", user:{
         _id: user._id,
-        username: user.username,
-        role: user.role,
-        email: user.email
-    }})
-}
+        sellerStatus: user.sellerStatus
+    }, process.env.JWT_SECRET, {
+        expiresIn: "24h"
+    });
+
+    // Send login token and user information to frontend
+    res.status(200).json({
+        token,
+        message: "Login Successful",
+        user: {
+            _id: user._id,
+            username: user.username,
+            role: user.role,
+            email: user.email,
+            sellerStatus: user.sellerStatus
+        }
+    });
+};
+
 
 // Get pending seller applications
 exports.getPendingSellerApplications = async (req, res) => {

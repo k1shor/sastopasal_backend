@@ -18,7 +18,7 @@ app.use(cors())
 
 const PORT = process.env.PORT
 app.use('/api', ProductRouter)
-app.use('/api/category', CategoryRouter)
+app.use('/api', CategoryRouter)
 app.use('/api', OrderRouter)
 app.use('/api', UserRouter)
 app.use('/api', CartRouter)

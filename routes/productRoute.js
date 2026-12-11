@@ -1,4 +1,4 @@
-const { addProduct, getAllProducts, getProductDetails, getProductsByCategory, updateProduct, deleteProduct, getFilteredProducts, getProductsBySubCategory, getProductsBySeller, searchProducts } = require('../controllers/productController')
+const { addProduct, getAllProducts, getProductDetails, getActiveProducts, getProductsByCategory, updateProduct, deleteProduct, getFilteredProducts, getProductsBySubCategory, getProductsBySeller, searchProducts } = require('../controllers/productController')
 const upload = require('../middlewares/fileUpload')
 const { productAddRules, validate } = require('../middlewares/validationScript')
 const { checkLogin } = require('../middlewares/authController')
@@ -20,6 +20,7 @@ const isSellerOrAdmin = (req, res, next) => {
 
 router.post('/product', checkLogin, isSellerOrAdmin, upload.array('product_image', 2),productAddRules,validate,addProduct)
 router.get('/product', getAllProducts)
+router.get('/product/active', getActiveProducts);
 router.get('/product/category/:categoryId', getProductsByCategory)
 router.get('/product/subCategory/:subCategoryId', getProductsBySubCategory)
 router.get('/product/seller/:sellerId',getProductsBySeller)
