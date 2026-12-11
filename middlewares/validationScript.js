@@ -216,6 +216,10 @@ exports.placeOrderRules = [
         .isInt({ min: 1 })
         .withMessage('Quantity must be at least 1.'),
 
+    check('fullName')
+    .notEmpty()
+    .withMessage('Full name is required.'),
+
     check('street')
         .notEmpty()
         .withMessage('Street is required.'),

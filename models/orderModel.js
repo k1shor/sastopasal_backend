@@ -11,6 +11,10 @@ const orderSchema = new mongoose.Schema({
         ref: "User",
         required: true
     },
+    fullName: {
+        type: String,
+        required: true
+    },
     street: {
         type: String,
         required: true
