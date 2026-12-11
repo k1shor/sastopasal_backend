@@ -27,10 +27,28 @@ exports.createReview = async (req, res) => {
         comment
     });
 
+    if (
+        !Number.isInteger(Number(rating)) ||
+        Number(rating) < 1 ||
+        Number(rating) > 5
+    ) {
+        return res.status(400).json({
+            error: "Rating must be an integer between 1 and 5."
+        });
+    }
+
+    if (!comment || !comment.trim()) {
+        return res.status(400).json({
+            error: "Review comment is required."
+        });
+    }
+
     res.status(201).send({
         message: "Review added.",
         review
     });
+
+    
 };
 
 exports.getProductReviews = async (req, res) => {

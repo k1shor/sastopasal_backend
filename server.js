@@ -4,10 +4,11 @@ const cors = require("cors");
 
 require("./config/db")
 
-
 const CategoryRouter = require('./routes/categoryRoutes');
 const ProductRouter = require('./routes/productRoute');
 const UserRouter = require('./routes/userRoutes');
+const wishlistRouter = require("./routes/wishlistRoutes");
+const reviewRouter = require("./routes/reviewRoutes");
 
 const app = express();
 
@@ -19,13 +20,13 @@ app.use(cors({
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-
 const PORT = process.env.PORT;
 
 app.use('/api', CategoryRouter);
 app.use('/api', ProductRouter);
 app.use('/api', UserRouter);
-
+app.use('/api/wishlist', wishlistRouter);
+app.use("/api/reviews", reviewRouter);
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);

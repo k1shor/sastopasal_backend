@@ -99,6 +99,26 @@ exports.getAllProducts = async (req, res) => {
     res.send(products)
 }
 
+// To list only active products for customers
+exports.getActiveProducts = async (req, res) => {
+    try {
+        const products = await ProductModel.find({
+            product_status: "Active"
+        })
+            .populate('category', 'category_name')
+            .populate('subCategory', 'category_name');
+
+        res.status(200).json(products);
+
+    } catch (error) {
+        console.log(error);
+
+        res.status(500).json({
+            error: error.message
+        });
+    }
+};
+
 // To get products of a particular category
 exports.getProductsByCategory = async (req, res) => {
     let products = await ProductModel.find({category: req.params.categoryId})
@@ -145,13 +165,37 @@ exports.searchProducts = async(req, res) => {
 
 // To update product
 exports.updateProduct = async (req, res) => {
-    try{
+    try {
         // Find existing product
-        let productToUpdate = await ProductModel.findById(req.params.id)
+        let productToUpdate = await ProductModel.findById(req.params.id);
 
-       // Only Admin or the product owner can update the product
+        // Check whether product exists
+        if (!productToUpdate) {
+            return res.status(404).json({
+                error: "Product not found"
+            });
+        }
+
+        // Only Admin can change product status
+        if (req.body.product_status !== undefined) {
+
+            if (Number(req.user.role) !== 1) {
+                return res.status(403).json({
+                    error: "Only Admin can change product status"
+                });
+            }
+
+            // Validate product status
+            if (!["Active", "Inactive"].includes(req.body.product_status)) {
+                return res.status(400).json({
+                    error: "Invalid product status"
+                });
+            }
+        }
+
+        // Only Admin or the product owner can update the product
         if (
-            req.user.role !== 1 &&
+            Number(req.user.role) !== 1 &&
             (
                 !productToUpdate.product_seller ||
                 productToUpdate.product_seller.toString() !== req.user._id.toString()
@@ -192,104 +236,135 @@ exports.updateProduct = async (req, res) => {
             });
         }
 
-        // Update image if a new image is uploaded
+        // Update images if new images are uploaded
         if (req.files && req.files.length > 0) {
 
-            // Delete old image from Cloudinary
+            // Upload new images first
+            const imageUrls = [];
+
+            for (const file of req.files) {
+                const result = await cloudinary.uploader.upload(file.path, {
+                    folder: "sasto_pasal/product"
+                });
+
+                imageUrls.push(result.secure_url);
+
+                // Delete temporary local file
+                if (fs.existsSync(file.path)) {
+                    fs.unlinkSync(file.path);
+                }
+            }
+
+            // Delete old images from Cloudinary
             if (
-                productToUpdate.product_image && productToUpdate.product_image.length > 0
+                productToUpdate.product_image &&
+                productToUpdate.product_image.length > 0
             ) {
-                for(const imageUrl of productToUpdate.product_image){
+                for (const imageUrl of productToUpdate.product_image) {
                     try {
+                        const publicId = imageUrl
+                            .split("/upload/")[1]
+                            .split("/")
+                            .slice(1)
+                            .join("/")
+                            .split(".")[0];
 
-                    const publicId = imageUrl
-                    .split('/upload/')[1]
-                    .split('/')
-                    .slice(1)
-                    .join('/')
-                    .split('.')[0]
+                        await cloudinary.uploader.destroy(publicId);
 
-                    await cloudinary.uploader.destroy(publicId)
-                    }catch(error){
+                    } catch (error) {
                         console.log(
                             "Error deleting old image:",
                             error.message
-                        )
-
+                        );
                     }
-
                 }
-  
-            }
-             // Upload new images
-            const imageUrls = []
-
-            for (const file of req.files) {
-
-                const result = await cloudinary.uploader.upload(file.path, {
-                    folder: 'sasto_pasal/product'
-                })
-
-
-                imageUrls.push(result.secure_url)
-
-                // Delete temporary local file
-                fs.unlinkSync(file.path)
             }
 
             // Replace old images with new images
-            productToUpdate.product_image = imageUrls
+            productToUpdate.product_image = imageUrls;
         }
-        // productToUpdate.product_name = req.body.product_name? req.body.product_name:productToUpdate.product_name or 
-        const {product_name, product_description, product_brand, product_price,category,subCategory, count_in_stock,product_condition, product_status, rating,usedCondition, productAge, defects, repairHistory, accessories} = req.body
 
+        // Get updated fields from request body
+        const {
+            product_name,
+            product_description,
+            product_brand,
+            product_price,
+            category,
+            subCategory,
+            count_in_stock,
+            product_condition,
+            product_status,
+            rating,
+            usedCondition,
+            productAge,
+            defects,
+            repairHistory,
+            accessories
+        } = req.body;
 
-        productToUpdate.product_name = product_name? product_name: productToUpdate.product_name
-            
-        productToUpdate.product_description = product_description? product_description: productToUpdate.product_description
+        // Update product fields
+        // Check !== undefined so values like 0 and empty strings can also be updated
 
-        productToUpdate.product_brand = product_brand? product_brand: productToUpdate.product_brand
+        if (product_name !== undefined)
+            productToUpdate.product_name = product_name;
 
-        productToUpdate.product_price = product_price? product_price: productToUpdate.product_price
+        if (product_description !== undefined)
+            productToUpdate.product_description = product_description;
 
-        productToUpdate.category = category? category: productToUpdate.category
+        if (product_brand !== undefined)
+            productToUpdate.product_brand = product_brand;
 
-        productToUpdate.subCategory = subCategory? subCategory: productToUpdate.subCategory
+        if (product_price !== undefined)
+            productToUpdate.product_price = product_price;
 
-        productToUpdate.count_in_stock = count_in_stock? count_in_stock: productToUpdate.count_in_stock
+        if (category !== undefined)
+            productToUpdate.category = category;
 
-        productToUpdate.product_condition = product_condition? product_condition: productToUpdate.product_condition
+        if (subCategory !== undefined)
+            productToUpdate.subCategory = subCategory;
 
-        productToUpdate.product_status = product_status? product_status: productToUpdate.product_status
+        if (count_in_stock !== undefined)
+            productToUpdate.count_in_stock = count_in_stock;
 
-        productToUpdate.rating = rating? rating: productToUpdate.rating
+        if (product_condition !== undefined)
+            productToUpdate.product_condition = product_condition;
 
-        productToUpdate.usedCondition = usedCondition? usedCondition: productToUpdate.usedCondition
+        // Only Admin can reach this update when status is provided
+        if (product_status !== undefined)
+            productToUpdate.product_status = product_status;
 
-        productToUpdate.productAge = productAge? productAge: productToUpdate.productAge
+        if (rating !== undefined)
+            productToUpdate.rating = rating;
 
-        productToUpdate.defects = defects? defects: productToUpdate.defects
+        if (usedCondition !== undefined)
+            productToUpdate.usedCondition = usedCondition;
 
-        productToUpdate.repairHistory = repairHistory? repairHistory: productToUpdate.repairHistory
+        if (productAge !== undefined)
+            productToUpdate.productAge = productAge;
 
-        productToUpdate.accessories = accessories? accessories: productToUpdate.accessories
+        if (defects !== undefined)
+            productToUpdate.defects = defects;
 
-        productToUpdate = await productToUpdate.save()
+        if (repairHistory !== undefined)
+            productToUpdate.repairHistory = repairHistory;
 
-        if(!productToUpdate){
-            return res.status(400).json({error: "Something went wrong"})
-        }
-        res.send(productToUpdate)
-    }
-    catch(error){
-        console.log(error)
+        if (accessories !== undefined)
+            productToUpdate.accessories = accessories;
+
+        // Save updated product
+        productToUpdate = await productToUpdate.save();
+
+        res.status(200).send(productToUpdate);
+
+    } catch (error) {
+        console.log(error);
 
         res.status(500).json({
             error: error.message
-        })
+        });
     }
-    
-}
+};
 
 //To delete product
 exports.deleteProduct = async (req, res) => {

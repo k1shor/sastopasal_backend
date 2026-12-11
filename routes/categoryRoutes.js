@@ -4,7 +4,7 @@ const { addCategory, getAllCategories, getCategoryDetails, updateCategory, delet
 
 const upload = require("../middlewares/fileUpload");
 
-const { categoryAddRules, validate, categoryUpdateRules } = require("../middlewares/validationScript");
+const { categoryAddRules, validate, categoryUpdateRules } = require("../middlewares/validations");
 const { checkLogin, isAdmin } = require("../middlewares/authController");
 const router = express.Router();
 

@@ -17,7 +17,10 @@ const getWishlist = async (userId) => {
 
 exports.getMyWishlist = async (req, res) => {
     let wishlist = await WishlistModel.findOne({ user: req.user._id })
-        .populate("products", "name price image stock isAvailable");
+        .populate(
+            "products",
+            "product_name product_price product_image count_in_stock product_condition"
+        );
 
     if (!wishlist) {
         wishlist = await WishlistModel.create({

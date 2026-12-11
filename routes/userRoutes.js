@@ -1,5 +1,5 @@
 const { register, verifyAccout, resendVerification, getAllUsers, getUserDetails, updateUser, deleteUser, forgetPassword, resetPassword, login,  getPendingSellerApplications, updateSellerApplicationStatus } = require('../controllers/userController')
-const { userRegisterRules, validate } = require('../middlewares/validationScript.js')
+const { userRegisterRules, validate } = require('../middlewares/validations')
 const {checkLogin, isSeller, isAdmin, isCustomer } = require("../middlewares/authController") 
 
 const router = require('express').Router()
